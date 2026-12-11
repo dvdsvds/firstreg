@@ -5,6 +5,8 @@ const $ = id => document.getElementById(id);
 let answers = {};
 let order = [];
 let pos = 0;
+let advance;
+const KEYS = ['가', '나', '다', '라', '마', '바', '사', '아', '자', '차'];
 
 function visible() {
   return QUESTIONS.filter(q => !q.when || q.when(answers));
@@ -16,10 +18,16 @@ function optionsFor(q) {
 }
 
 function render() {
+  clearTimeout(advance);
   order = visible();
   const q = order[pos];
-  $('bar').style.width = `${Math.round((pos / order.length) * 100)}%`;
-  $('count').textContent = `${pos + 1} / ${order.length}`;
+  $('count').textContent = `${String(pos + 1).padStart(2, '0')} / ${String(order.length).padStart(2, '0')}`;
+  $('ticks').replaceChildren(...order.map((_, i) => {
+    const t = document.createElement('i');
+    if (i < pos) t.className = 'on';
+    else if (i === pos) t.className = 'now';
+    return t;
+  }));
   $('qtitle').textContent = q.title;
   $('qhelp').textContent = q.help ?? '';
   $('err').textContent = '';
@@ -41,9 +49,12 @@ function render() {
     return;
   }
   const type = q.multi ? 'checkbox' : 'radio';
-  for (const o of optionsFor(q)) {
+  optionsFor(q).forEach((o, i) => {
     const label = document.createElement('label');
-    label.className = 'opt';
+    label.className = q.multi ? 'opt multi' : 'opt';
+    const key = document.createElement('span');
+    key.className = 'key';
+    key.setAttribute('aria-hidden', 'true');
     const input = document.createElement('input');
     input.type = type;
     input.name = q.id;
@@ -61,10 +72,17 @@ function render() {
       hint.textContent = o.hint;
       text.append(hint);
     }
-    label.append(input, text);
+    key.textContent = q.multi ? (input.checked ? '✓' : '') : KEYS[i] ?? '';
+    if (q.multi) input.onchange = () => { key.textContent = input.checked ? '✓' : ''; };
+    else label.addEventListener('click', e => {
+      if (e.detail === 0) return;
+      clearTimeout(advance);
+      advance = setTimeout(() => { if (input.checked) $('qform').requestSubmit(); }, 180);
+    });
+    label.append(input, key, text);
     body.append(label);
-  }
-  body.querySelector('input')?.focus();
+  });
+  body.querySelector('input')?.focus({ preventScroll: true });
 }
 
 function readAnswer(q) {
@@ -88,6 +106,24 @@ function li(text) {
   const el = document.createElement('li');
   el.textContent = text;
   return el;
+}
+
+function copyButton(text) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'cp';
+  b.textContent = '복사';
+  b.setAttribute('aria-label', `${text} 복사`);
+  b.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      b.textContent = '복사됨';
+    } catch {
+      b.textContent = '직접 복사';
+    }
+    setTimeout(() => { b.textContent = '복사'; }, 1600);
+  };
+  return b;
 }
 
 function renderResult() {
@@ -119,6 +155,8 @@ function renderResult() {
     v.className = 'value';
     v.textContent = s.value;
     item.append(f, v);
+    const copyText = s.field === '상호' ? answers.name?.trim() : (s.field === '업종' || s.field === '부업종') ? s.value.match(/\b\d{6}\b/)?.[0] : undefined;
+    if (copyText) item.append(copyButton(copyText));
     if (s.note) {
       const n = document.createElement('span');
       n.className = 'note';
@@ -127,6 +165,7 @@ function renderResult() {
     }
     steps.append(item);
   }
+  $('today').textContent = new Date().toLocaleDateString('ko-KR');
   $('docsCard').hidden = plan.documents.length === 0;
   $('docs').replaceChildren(...plan.documents.map(li));
   const next = $('nextList');
@@ -140,11 +179,14 @@ function renderResult() {
     w.textContent = n.when;
     const d = document.createElement('p');
     d.textContent = n.detail;
-    item.append(t, w, d);
+    item.append(w, t, d);
     next.append(item);
   }
   $('notesCard').hidden = plan.notes.length === 0;
   $('notes').replaceChildren(...plan.notes.map(li));
+  const n = plan.documents.length ? 3 : 2;
+  $('nNext').textContent = n;
+  $('nNotes').textContent = n + 1;
   $('copy').onclick = async () => {
     try {
       await navigator.clipboard.writeText(planToText(plan));
