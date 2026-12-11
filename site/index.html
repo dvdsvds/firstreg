@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>첫등록 · 처음 하는 사업자등록, 넣을 값을 정리해 드려요</title>
+<meta name="description" content="질문 8개에 답하면 업종코드, 간이·일반 과세 유형, 홈택스에 넣을 값과 서류, 다음 할 일을 정리해 드려요. 입력한 내용은 이 브라우저 밖으로 나가지 않아요.">
+<meta property="og:title" content="첫등록 · 처음 하는 사업자등록">
+<meta property="og:description" content="질문 8개로 업종코드와 홈택스 입력값을 정리해요.">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="logo" href="./">첫등록</a>
+    <span class="tag">개인사업자 등록 도우미</span>
+  </div>
+</header>
+<main id="main" class="wrap">
+  <section id="intro" class="intro">
+    <h1>처음 하는 사업자등록,<br>홈택스에 넣을 값을 정리해 드려요</h1>
+    <p class="lead">질문 8개에 답하면 업종코드, 간이·일반 과세 유형, 칸마다 넣을 값, 첨부 서류, 등록 뒤에 할 일까지 한 장으로 나와요.</p>
+    <ul class="points">
+      <li><strong>3분</strong>이면 끝나요</li>
+      <li><strong>주민번호를 묻지 않아요</strong>. 답은 이 브라우저 안에서만 계산해요</li>
+      <li>온라인 판매, 개발 외주, 크리에이터, 직장인 부업 기준으로 만들었어요</li>
+    </ul>
+    <button id="start" class="btn primary big" type="button">시작하기</button>
+  </section>
+
+  <section id="wizard" class="card" hidden aria-live="polite">
+    <div class="progress" aria-hidden="true"><div id="bar"></div></div>
+    <p id="count" class="count"></p>
+    <form id="qform">
+      <fieldset>
+        <legend id="qtitle"></legend>
+        <p id="qhelp" class="help"></p>
+        <div id="qbody" class="options"></div>
+      </fieldset>
+      <div class="nav">
+        <button id="back" class="btn" type="button">이전</button>
+        <button id="next" class="btn primary" type="submit">다음</button>
+      </div>
+      <p id="err" class="err" role="alert"></p>
+    </form>
+  </section>
+
+  <section id="result" hidden>
+    <div class="result-head">
+      <h1>정리했어요</h1>
+      <div class="actions">
+        <button id="copy" class="btn" type="button">전부 복사</button>
+        <button id="print" class="btn" type="button">인쇄</button>
+        <button id="restart" class="btn" type="button">처음부터</button>
+      </div>
+    </div>
+    <p id="copied" class="copied" role="status"></p>
+    <div class="summary">
+      <div class="sum-box"><span class="k">주업종</span><span id="sumCode" class="v"></span><span id="sumName" class="s"></span></div>
+      <div class="sum-box"><span class="k">과세 유형</span><span id="sumTax" class="v"></span><span class="s">홈택스에서 이걸로 골라요</span></div>
+    </div>
+    <div class="card">
+      <h2>왜 이렇게 골랐나요</h2>
+      <ul id="reasons" class="list"></ul>
+      <ul id="warnings" class="list warn"></ul>
+      <div id="codeNotes"></div>
+    </div>
+    <div class="card">
+      <h2>홈택스에 이렇게 넣어요</h2>
+      <ol id="steps" class="steps"></ol>
+    </div>
+    <div class="card" id="docsCard">
+      <h2>첨부할 서류</h2>
+      <ul id="docs" class="list"></ul>
+    </div>
+    <div class="card">
+      <h2>등록한 뒤에 할 일</h2>
+      <ol id="nextList" class="timeline"></ol>
+    </div>
+    <div class="card" id="notesCard">
+      <h2>챙길 것</h2>
+      <ul id="notes" class="list"></ul>
+    </div>
+    <p class="fine">이 안내는 <span id="checked"></span> 기준 공개 자료로 만든 일반 안내이고 세무 자문이 아니에요. 업종코드와 기준은 해마다 바뀔 수 있으니 홈택스 업종코드 검색 화면에서 한 번 더 확인해요. 애매하면 세무서나 세무사에게 물어봐요.</p>
+  </section>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <p>첫등록은 국세청·홈택스와 관계없는 개인이 만든 안내 도구예요. 대신 신청하거나 로그인하지 않아요.</p>
+    <p>입력한 답은 저장하거나 서버로 보내지 않아요. 결과 주소(#)에는 고른 답만 들어가고 상호는 들어가지 않아요.</p>
+    <details><summary>참고한 자료</summary><ul id="sources"></ul></details>
+  </div>
+</footer>
+</body>
+</html>

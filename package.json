@@ -1,0 +1,12 @@
+{
+  "name": "firstreg",
+  "version": "0.1.0",
+  "description": "첫등록 — 처음 하는 사업자등록 입력값 정리 도우미",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "serve": "node scripts/serve.js"
+  }
+}
