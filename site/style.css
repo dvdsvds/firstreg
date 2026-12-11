@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   --paper: #f3efe6;
   --sheet: #fbf9f4;
   --ink: #161512;
@@ -11,20 +12,6 @@
   --on-ink: #fbf9f4;
   --font: "Pretendard", system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
   --mono: ui-monospace, "SF Mono", "D2Coding", Menlo, Consolas, monospace;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #121210;
-    --sheet: #1b1a17;
-    --ink: #eeeae0;
-    --ink-2: #b4ad9d;
-    --rule: #37342d;
-    --rule-strong: #eeeae0;
-    --seal: #ff8a6e;
-    --seal-soft: #3a211a;
-    --pick: #26241f;
-    --on-ink: #121210;
-  }
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
