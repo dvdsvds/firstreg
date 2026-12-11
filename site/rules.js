@@ -1,4 +1,4 @@
-import { CODES, ACTIVITIES, isGoods } from './data.js';
+import { CODES, ACTIVITIES, isGoods } from './data.js?v=__V__';
 
 const NO_CODE = {
   freelance: { code: null, name: '디자인·번역 등 과세 업종', vat: 'taxable', note: '사람이나 작업실을 두고 하면 면세 인적용역이 아니라 과세 업종이에요. 홈택스 업종코드 검색에 "디자인"이나 "번역"을 넣어 하는 일과 가장 가까운 코드를 골라요.' },

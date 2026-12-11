@@ -1,5 +1,5 @@
-import { QUESTIONS, SOURCES, CHECKED_AT } from './data.js';
-import { buildPlan, planToText, TAX_LABEL } from './rules.js';
+import { QUESTIONS, SOURCES, CHECKED_AT } from './data.js?v=__V__';
+import { buildPlan, planToText, TAX_LABEL } from './rules.js?v=__V__';
 
 const $ = id => document.getElementById(id);
 let answers = {};
