@@ -187,6 +187,7 @@ function renderResult() {
   const n = plan.documents.length ? 3 : 2;
   $('nNext').textContent = n;
   $('nNotes').textContent = n + 1;
+  $('nRefs').textContent = plan.notes.length ? n + 2 : n + 1;
   $('copy').onclick = async () => {
     try {
       await navigator.clipboard.writeText(planToText(plan));
@@ -221,15 +222,20 @@ $('qform').onsubmit = e => {
 };
 
 $('checked').textContent = CHECKED_AT;
-$('sources').replaceChildren(...SOURCES.map(s => {
+const sourceItems = () => SOURCES.map(s => {
   const item = document.createElement('li');
   const a = document.createElement('a');
   a.href = s.url;
   a.rel = 'noopener';
   a.textContent = s.label;
-  item.append(a);
+  const host = document.createElement('span');
+  host.className = 'host';
+  host.textContent = new URL(s.url).hostname.replace(/^www\./, '');
+  item.append(a, host);
   return item;
-}));
+});
+$('sources').replaceChildren(...sourceItems());
+$('introSources').replaceChildren(...sourceItems());
 
 const m = location.hash.match(/^#a=(.+)$/);
 if (m) {

@@ -70,7 +70,7 @@ export function isGoods(id) {
 }
 
 export const SOURCES = [
-  { label: '업종코드 설명(국세청 업종코드 조회 사이트)', url: 'https://upjong.co.kr/business-code/upjong-525101/' },
+  { label: '업종코드 525101 설명(업종코드 조회 사이트)', url: 'https://upjong.co.kr/business-code/upjong-525101/' },
   { label: '간이과세 기준 1억400만원(국세청 보도자료)', url: 'https://nts.go.kr/nts/na/ntt/selectNttInfo.do?nttSn=1350285' },
   { label: '사업자등록 신청 기한과 서류(찾기쉬운 생활법령)', url: 'https://www.easylaw.go.kr/CSA/template/hwp/csm/632/3-1-1-17/parsed/content.view.html' },
   { label: '통신판매업 신고(정부24)', url: 'https://plus.gov.kr' },
