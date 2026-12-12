@@ -56,6 +56,14 @@ export function pickBuilding(items) {
   return { kind: 'building', buildings: rows.slice(0, 5).map(r => ({ name: String(r.bldNm || r.dongNm || '').trim(), purpose: r.mainPurpsCdNm || '', m2: round2(Number(r.totArea)), pyeong: toPyeong(Number(r.totArea)) })) };
 }
 
+async function bldCall(fetchFn, op, params, serviceKey, log) {
+  const res = await fetchFn(bldUrl(BLD_BASE, op, params, serviceKey));
+  const json = await res.json();
+  const h = json?.response?.header ?? {};
+  log.push(`${op} ${Object.values(params).join('/')} → ${h.resultCode ?? '?'} ${h.resultMsg ?? ''} ${json?.response?.body?.totalCount ?? '-'}건`);
+  return bldItems(json);
+}
+
 export async function lookupArea({ key, dong, ho }, { proxy, serviceKey, fetchFn = fetch }) {
   const k = parseKey(key);
   if (!k) return { kind: 'none' };
@@ -70,10 +78,15 @@ export async function lookupArea({ key, dong, ho }, { proxy, serviceKey, fetchFn
     if (!res.ok) throw new Error('조회 실패');
     return res.json();
   }
+  const log = [];
   if (h) {
-    const json = await (await fetchFn(bldUrl(BLD_BASE, 'getBrExposPubuseAreaInfo', { ...k, hoNm: h }, serviceKey))).json();
-    return pickUnit(bldItems(json), d, h);
+    const bare = unitName(h);
+    for (const hoNm of [...new Set([h, bare, `${bare}호`])]) {
+      const r = pickUnit(await bldCall(fetchFn, 'getBrExposPubuseAreaInfo', { ...k, hoNm }, serviceKey, log), d, h);
+      if (r.kind !== 'none') return r;
+    }
+    return { kind: 'none', log };
   }
-  const json = await (await fetchFn(bldUrl(BLD_BASE, 'getBrTitleInfo', k, serviceKey))).json();
-  return pickBuilding(bldItems(json));
+  const r = pickBuilding(await bldCall(fetchFn, 'getBrTitleInfo', k, serviceKey, log));
+  return r.kind === 'none' ? { kind: 'none', log } : r;
 }

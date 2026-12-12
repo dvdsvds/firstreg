@@ -2,6 +2,7 @@ import { QUESTIONS, SOURCES, CHECKED_AT } from './data.js?v=__V__';
 import { buildPlan, planToText, TAX_LABEL, areaM2 } from './rules.js?v=__V__';
 import { keyFromBuildingCode, lookupArea, POSTCODE_SRC } from './area.js?v=__V__';
 import { AREA } from './config.js?v=__V__';
+const DEBUG = new URLSearchParams(location.search).has('debug');
 
 const $ = id => document.getElementById(id);
 let answers = {};
@@ -195,9 +196,11 @@ function renderAddr(body) {
           : `건물 전체 연면적 ${b.m2}㎡(${b.pyeong}평)를 넣었어요. 호수가 있으면 호를 적고 다시 찾아 주세요.`;
       } else {
         msg.textContent = '건축물대장에서 찾지 못했어요. 동·호를 확인하거나 아래에 직접 적어 주세요.';
+        if (DEBUG) msg.textContent += ` [${a.key} | ${(r.log ?? []).join(' ; ')}]`;
       }
-    } catch {
+    } catch (e) {
       msg.textContent = '지금은 면적을 찾을 수 없어요. 아래에 직접 적어 주세요.';
+      if (DEBUG) msg.textContent += ` [${a.key} | ${e?.message ?? e}]`;
     }
   };
   box.append(head, picked, embed, detail, look, msg);
