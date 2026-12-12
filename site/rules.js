@@ -1,4 +1,5 @@
 import { CODES, ACTIVITIES, isGoods } from './data.js?v=__V__';
+import { PYEONG_M2 } from './area.js?v=__V__';
 
 const NO_CODE = {
   freelance: { code: null, name: '디자인·번역 등 과세 업종', vat: 'taxable', note: '사람이나 작업실을 두고 하면 면세 인적용역이 아니라 과세 업종이에요. 홈택스 업종코드 검색에 "디자인"이나 "번역"을 넣어 하는 일과 가장 가까운 코드를 골라요.' },
@@ -68,8 +69,6 @@ const PLACE = {
   shared: { kind: '타가(전대차)', address: '공유오피스나 비상주 사무실 계약서에 적힌 주소예요.', docs: ['전대차계약서 사본(공유오피스와 맺은 계약서)', '건물주가 전대를 허락한다는 동의서. 보통 공유오피스 업체가 줘요.'] },
 };
 
-export const PYEONG_M2 = 400 / 121;
-
 export function areaM2(area) {
   if (!area || typeof area.n !== 'string') return null;
   const n = Number(area.n.replace(/,/g, '').trim());
@@ -84,6 +83,14 @@ const AREA_NOTE = {
   office: '임대차계약서에 적힌 면적을 그대로 적고, 임대차 내역의 면적 칸에도 같은 값을 적어요.',
   shared: '계약서에 적힌 면적을 그대로 적어요. 비상주 사무실은 보통 3.3㎡(1평)로 적혀 있어요.',
 };
+
+function addressStep(a, place) {
+  const ad = a.addr;
+  if (!ad?.road) return { field: '사업장 소재지', value: place.address };
+  const unit = [ad.dong && `${String(ad.dong).replace(/동$/, '')}동`, ad.ho && `${String(ad.ho).replace(/호$/, '')}호`].filter(Boolean).join(' ');
+  const value = `[${ad.zonecode}] ${ad.road}${ad.building ? ` (${ad.building})` : ''}${unit ? `, ${unit}` : ''}`;
+  return { field: '사업장 소재지', value, note: `${place.address}${unit ? ` 상세주소 칸에는 "${unit}"를 적어요.` : ''}` };
+}
 
 function areaStep(a, place) {
   const slot = place.kind.startsWith('자가') ? '자가' : '타가';
@@ -102,7 +109,7 @@ export function hometaxSteps(a, primary, extras, taxType) {
     { field: '인적사항', value: '이름·주민등록번호는 자동으로 들어가요. 휴대전화와 이메일만 확인해요.' },
     { field: '상호', value: a.name?.trim() ? a.name.trim() : '정한 이름을 적어요.', note: '나중에 사업자등록 정정으로 바꿀 수 있어요.' },
     { field: '개업일자', value: '실제로 사업을 시작한 날(또는 시작할 날)', note: '시작한 날부터 20일 안에 신청해야 해요. 늦으면 그 사이 매출의 1%가 가산세로 붙어요.' },
-    { field: '사업장 소재지', value: place.address },
+    addressStep(a, place),
     { field: '업종', value: primary.code ? `[업종 입력/수정] → 업종코드 ${primary.code} 검색 → ${primary.name} → 주업종으로 등록` : `[업종 입력/수정] → ${primary.note}` },
   ];
   for (const e of extras) {

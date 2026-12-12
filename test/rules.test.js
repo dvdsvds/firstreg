@@ -139,3 +139,11 @@ test('area question is optional with help per place', () => {
   assert.match(q.help({ place: 'shared' }), /1평/);
   assert.match(q.help({ place: 'home_own' }), /일하는 방/);
 });
+
+test('found address fills the location row with postcode and unit', () => {
+  const step = buildPlan({ ...base, activity: 'shop', place: 'home_rent', addr: { zonecode: '06234', road: '서울 강남구 테헤란로 123', building: '여기빌', dong: '', ho: '304' } }, dec).steps.find(s => s.field === '사업장 소재지');
+  assert.equal(step.value, '[06234] 서울 강남구 테헤란로 123 (여기빌), 304호');
+  assert.match(step.note, /상세주소 칸에는 "304호"/);
+  const plain = buildPlan({ ...base, activity: 'shop' }, dec).steps.find(s => s.field === '사업장 소재지');
+  assert.match(plain.value, /지금 사는 집 주소/);
+});

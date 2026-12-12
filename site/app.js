@@ -1,5 +1,7 @@
 import { QUESTIONS, SOURCES, CHECKED_AT } from './data.js?v=__V__';
 import { buildPlan, planToText, TAX_LABEL, areaM2 } from './rules.js?v=__V__';
+import { keyFromBuildingCode, lookupArea, POSTCODE_SRC } from './area.js?v=__V__';
+import { AREA } from './config.js?v=__V__';
 
 const $ = id => document.getElementById(id);
 let answers = {};
@@ -89,7 +91,124 @@ function render() {
   body.querySelector('input')?.focus({ preventScroll: true });
 }
 
+let postcodeLoad;
+function loadPostcode() {
+  postcodeLoad ??= new Promise((ok, fail) => {
+    const sc = document.createElement('script');
+    sc.src = POSTCODE_SRC;
+    sc.onload = () => ok(window.daum);
+    sc.onerror = () => { postcodeLoad = undefined; fail(new Error('load')); };
+    document.head.append(sc);
+  });
+  return postcodeLoad;
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function renderAddr(body) {
+  const box = el('div', 'addr');
+  const head = el('div', 'addr-head');
+  const find = el('button', 'btn line', answers.addr ? '주소 다시 찾기' : '주소 검색 (우편번호)');
+  find.type = 'button';
+  const picked = el('p', 'addr-picked');
+  const showPicked = () => {
+    const a = answers.addr;
+    picked.textContent = a ? `[${a.zonecode}] ${a.road}${a.building ? ` (${a.building})` : ''}` : '';
+    picked.hidden = !a;
+  };
+  head.append(find);
+  const embed = el('div', 'addr-embed');
+  embed.hidden = true;
+  const detail = el('div', 'addr-detail');
+  const field = (id, label, ph) => {
+    const l = el('label', 'mini');
+    const t = el('span', '', label);
+    const i = document.createElement('input');
+    i.type = 'text';
+    i.id = id;
+    i.maxLength = 10;
+    i.autocomplete = 'off';
+    i.placeholder = ph;
+    i.value = answers.addr?.[id === 'addrDong' ? 'dong' : 'ho'] ?? '';
+    i.oninput = () => { if (answers.addr) answers.addr[id === 'addrDong' ? 'dong' : 'ho'] = i.value.trim(); };
+    l.append(t, i);
+    return l;
+  };
+  detail.append(field('addrDong', '동', '예: 101'), field('addrHo', '호', '예: 304'));
+  const can = Boolean(AREA.serviceKey || AREA.proxy);
+  const look = el('button', 'btn ink', '이 호실 면적 찾기');
+  look.type = 'button';
+  const msg = el('p', 'addr-msg');
+  msg.setAttribute('aria-live', 'polite');
+  const sync = () => {
+    showPicked();
+    detail.hidden = !answers.addr;
+    look.hidden = !can || !answers.addr?.key;
+  };
+  find.onclick = async () => {
+    msg.textContent = '';
+    try {
+      const daum = await loadPostcode();
+      embed.hidden = false;
+      embed.replaceChildren();
+      new daum.Postcode({
+        width: '100%',
+        height: '100%',
+        oncomplete: d => {
+          const keep = answers.addr ?? {};
+          answers.addr = { zonecode: d.zonecode, road: d.roadAddress || d.autoRoadAddress || d.jibunAddress, building: d.buildingName || '', key: keyFromBuildingCode(d.buildingCode), dong: keep.dong ?? '', ho: keep.ho ?? '' };
+          embed.hidden = true;
+          find.textContent = '주소 다시 찾기';
+          sync();
+          $('addrHo').focus();
+        },
+      }).embed(embed);
+    } catch {
+      msg.textContent = '주소 검색을 불러오지 못했어요. 면적은 아래에 직접 적어 주세요.';
+    }
+  };
+  look.onclick = async () => {
+    const a = answers.addr;
+    msg.textContent = '건축물대장에서 찾는 중이에요...';
+    try {
+      const r = await lookupArea({ key: a.key, dong: a.dong, ho: a.ho }, AREA);
+      if (r.kind === 'unit') {
+        setArea(String(r.m2), 'm2');
+        msg.textContent = `건축물대장 전용면적 ${r.m2}㎡(${r.pyeong}평)을 넣었어요. 집 전체 넓이라서, 일하는 공간만 쓰면 그만큼으로 줄여 적어도 돼요.`;
+      } else if (r.kind === 'pickDong') {
+        msg.textContent = `같은 호수가 여러 동에 있어요. 동을 적어 주세요: ${r.dongs.join(', ')}`;
+        $('addrDong').focus();
+      } else if (r.kind === 'building') {
+        const b = r.buildings[0];
+        setArea(String(b.m2), 'm2');
+        msg.textContent = r.buildings.length > 1
+          ? `이 번지에 건물이 ${r.buildings.length}개 있어요. 첫 번째 건물 연면적 ${b.m2}㎡를 넣었어요. 호수가 있으면 호를 적고 다시 찾아 주세요.`
+          : `건물 전체 연면적 ${b.m2}㎡(${b.pyeong}평)를 넣었어요. 호수가 있으면 호를 적고 다시 찾아 주세요.`;
+      } else {
+        msg.textContent = '건축물대장에서 찾지 못했어요. 동·호를 확인하거나 아래에 직접 적어 주세요.';
+      }
+    } catch {
+      msg.textContent = '지금은 면적을 찾을 수 없어요. 아래에 직접 적어 주세요.';
+    }
+  };
+  box.append(head, picked, embed, detail, look, msg);
+  body.append(box);
+  sync();
+}
+
+function setArea(n, unit) {
+  $('areaNum').value = n;
+  for (const r of document.querySelectorAll('input[name="areaUnit"]')) r.checked = r.value === unit;
+  $('areaNum').dispatchEvent(new Event('input'));
+}
+
 function renderArea(body, saved) {
+  renderAddr(body);
   const row = document.createElement('div');
   row.className = 'area-row';
   const input = document.createElement('input');
@@ -131,7 +250,6 @@ function renderArea(body, saved) {
   units.onchange = update;
   body.append(row, conv);
   update();
-  input.focus();
 }
 
 function readArea() {
@@ -149,7 +267,7 @@ function readAnswer(q) {
 
 function cleanup() {
   const ids = new Set(visible().map(q => q.id));
-  for (const k of Object.keys(answers)) if (!ids.has(k)) delete answers[k];
+  for (const k of Object.keys(answers)) if (!ids.has(k) && !(k === 'addr' && ids.has('area'))) delete answers[k];
   if (answers.extra) answers.extra = answers.extra.filter(v => v !== answers.activity);
 }
 
@@ -252,7 +370,7 @@ function renderResult() {
       $('copied').textContent = '복사가 막혀 있어요. 인쇄 버튼으로 PDF로 저장해요.';
     }
   };
-  const { name, ...shareable } = answers;
+  const { name, addr, ...shareable } = answers;
   history.replaceState(null, '', `#a=${encodeURIComponent(JSON.stringify(shareable))}`);
   show('result');
 }
