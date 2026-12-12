@@ -9,6 +9,7 @@ let answers = {};
 let order = [];
 let pos = 0;
 let advance;
+let autoAt = 0;
 const KEYS = ['가', '나', '다', '라', '마', '바', '사', '아', '자', '차'];
 
 function visible() {
@@ -88,7 +89,7 @@ function render() {
     else label.addEventListener('click', e => {
       if (e.detail === 0) return;
       clearTimeout(advance);
-      advance = setTimeout(() => { if (input.checked) $('qform').requestSubmit(); }, 180);
+      advance = setTimeout(() => { if (input.checked) { autoAt = Date.now(); $('qform').requestSubmit(); } }, 180);
     });
     label.append(input, key, text);
     body.append(label);
@@ -195,7 +196,7 @@ function renderAddr(body) {
           ? `이 번지에 건물이 ${r.buildings.length}개 있어요. 첫 번째 건물 연면적 ${b.m2}㎡를 넣었어요. 호수가 있으면 호를 적고 다시 찾아 주세요.`
           : `건물 전체 연면적 ${b.m2}㎡(${b.pyeong}평)를 넣었어요. 호수가 있으면 호를 적고 다시 찾아 주세요.`;
       } else {
-        msg.textContent = '건축물대장에서 찾지 못했어요. 동·호를 확인하거나 아래에 직접 적어 주세요.';
+        msg.textContent = '건축물대장에서 찾지 못했어요. 아파트는 대장이 다른 지번으로 올라가 있을 때가 많아요. \'주소 다시 찾기\'로 같은 주소를 검색한 뒤 \'지번 주소 더보기\'를 눌러 다른 지번을 골라 다시 찾아 보세요. 그래도 없으면 아래에 직접 적어 주세요.';
         if (DEBUG) msg.textContent += ` [${a.jibun} ${(a.keys ?? []).join(',')} | ${(r.log ?? []).join(' ; ')}]`;
       }
     } catch (e) {
@@ -479,6 +480,7 @@ $('print').onclick = () => window.print();
 $('back').onclick = () => { if (pos > 0) { answers[order[pos].id] = readAnswer(order[pos]); pos--; render(); } };
 $('qform').onsubmit = e => {
   e.preventDefault();
+  if (e.submitter && Date.now() - autoAt < 700) return;
   const q = order[pos];
   const v = readAnswer(q);
   if (!q.optional && (v === undefined || v === '')) {
