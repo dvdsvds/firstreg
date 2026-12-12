@@ -1,6 +1,6 @@
 import { QUESTIONS, SOURCES, CHECKED_AT } from './data.js?v=__V__';
 import { buildPlan, planToText, TAX_LABEL, areaM2 } from './rules.js?v=__V__';
-import { keyFromBuildingCode, lookupArea, POSTCODE_SRC } from './area.js?v=__V__';
+import { addrKeys, lookupArea, POSTCODE_SRC } from './area.js?v=__V__';
 import { AREA } from './config.js?v=__V__';
 const DEBUG = new URLSearchParams(location.search).has('debug');
 
@@ -166,7 +166,7 @@ function renderAddr(body) {
         height: '100%',
         oncomplete: d => {
           const keep = answers.addr ?? {};
-          answers.addr = { zonecode: d.zonecode, road: d.roadAddress || d.autoRoadAddress || d.jibunAddress, building: d.buildingName || '', key: keyFromBuildingCode(d.buildingCode), dong: keep.dong ?? '', ho: keep.ho ?? '' };
+          answers.addr = { zonecode: d.zonecode, road: d.roadAddress || d.autoRoadAddress || d.jibunAddress, building: d.buildingName || '', keys: addrKeys(d), jibun: DEBUG ? d.jibunAddress || d.autoJibunAddress : '', dong: keep.dong ?? '', ho: keep.ho ?? '' };
           embed.hidden = true;
           find.textContent = '주소 다시 찾기';
           sync();
@@ -181,7 +181,7 @@ function renderAddr(body) {
     const a = answers.addr;
     msg.textContent = '건축물대장에서 찾는 중이에요...';
     try {
-      const r = await lookupArea({ key: a.key, dong: a.dong, ho: a.ho }, AREA);
+      const r = await lookupArea({ keys: a.keys, dong: a.dong, ho: a.ho }, AREA);
       if (r.kind === 'unit') {
         setArea(String(r.m2), 'm2');
         msg.textContent = `건축물대장 전용면적 ${r.m2}㎡(${r.pyeong}평)을 넣었어요. 집 전체 넓이라서, 일하는 공간만 쓰면 그만큼으로 줄여 적어도 돼요.`;
@@ -196,11 +196,11 @@ function renderAddr(body) {
           : `건물 전체 연면적 ${b.m2}㎡(${b.pyeong}평)를 넣었어요. 호수가 있으면 호를 적고 다시 찾아 주세요.`;
       } else {
         msg.textContent = '건축물대장에서 찾지 못했어요. 동·호를 확인하거나 아래에 직접 적어 주세요.';
-        if (DEBUG) msg.textContent += ` [${a.key} | ${(r.log ?? []).join(' ; ')}]`;
+        if (DEBUG) msg.textContent += ` [${a.jibun} ${(a.keys ?? []).join(',')} | ${(r.log ?? []).join(' ; ')}]`;
       }
     } catch (e) {
       msg.textContent = '지금은 면적을 찾을 수 없어요. 아래에 직접 적어 주세요.';
-      if (DEBUG) msg.textContent += ` [${a.key} | ${e?.message ?? e}]`;
+      if (DEBUG) msg.textContent += ` [${(a.keys ?? []).join(',')} | ${e?.message ?? e}]`;
     }
   };
   box.append(head, picked, embed, detail, look, msg);

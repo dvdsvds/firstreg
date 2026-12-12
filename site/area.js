@@ -13,6 +13,15 @@ export function keyFromBuildingCode(code) {
   return `${c.slice(0, 10)}-${c[10] === '2' ? '1' : '0'}-${Number(c.slice(11, 15))}-${Number(c.slice(15, 19))}`;
 }
 
+export function keyFromJibun(bcode, jibun) {
+  const b = String(bcode ?? '');
+  const m = /(산\s*)?(\d{1,4})(?:-(\d{1,4}))?\s*$/.exec(String(jibun ?? '').trim());
+  if (!/^\d{10}$/.test(b) || !m) return null;
+  return `${b}-${m[1] ? '1' : '0'}-${Number(m[2])}-${Number(m[3] ?? 0)}`;
+}
+
+export const addrKeys = d => [...new Set([keyFromBuildingCode(d?.buildingCode), keyFromJibun(d?.bcode, d?.jibunAddress), keyFromJibun(d?.bcode, d?.autoJibunAddress)].filter(Boolean))];
+
 export function parseKey(key) {
   const m = /^(\d{5})(\d{5})-([01])-(\d{1,4})-(\d{1,4})$/.exec(key ?? '');
   if (!m) return null;
@@ -64,14 +73,14 @@ async function bldCall(fetchFn, op, params, serviceKey, log) {
   return bldItems(json);
 }
 
-export async function lookupArea({ key, dong, ho }, { proxy, serviceKey, fetchFn = fetch }) {
-  const k = parseKey(key);
-  if (!k) return { kind: 'none' };
+export async function lookupArea({ key, keys, dong, ho }, { proxy, serviceKey, fetchFn = fetch }) {
+  const all = [...new Set([...(keys ?? []), key].filter(k => parseKey(k)))];
+  if (!all.length) return { kind: 'none' };
   const d = String(dong ?? '').trim().slice(0, 12);
   const h = String(ho ?? '').trim().slice(0, 12);
   if (proxy) {
     const u = new URL('area', proxy.endsWith('/') ? proxy : `${proxy}/`);
-    u.searchParams.set('key', key);
+    u.searchParams.set('key', all[0]);
     if (d) u.searchParams.set('dong', d);
     if (h) u.searchParams.set('ho', h);
     const res = await fetchFn(u);
@@ -79,14 +88,18 @@ export async function lookupArea({ key, dong, ho }, { proxy, serviceKey, fetchFn
     return res.json();
   }
   const log = [];
-  if (h) {
-    const bare = unitName(h);
-    for (const hoNm of [...new Set([h, bare, `${bare}호`])]) {
-      const r = pickUnit(await bldCall(fetchFn, 'getBrExposPubuseAreaInfo', { ...k, hoNm }, serviceKey, log), d, h);
+  for (const one of all) {
+    const k = parseKey(one);
+    if (h) {
+      const bare = unitName(h);
+      for (const hoNm of [...new Set([h, bare, `${bare}호`])]) {
+        const r = pickUnit(await bldCall(fetchFn, 'getBrExposPubuseAreaInfo', { ...k, hoNm }, serviceKey, log), d, h);
+        if (r.kind !== 'none') return r;
+      }
+    } else {
+      const r = pickBuilding(await bldCall(fetchFn, 'getBrTitleInfo', k, serviceKey, log));
       if (r.kind !== 'none') return r;
     }
-    return { kind: 'none', log };
   }
-  const r = pickBuilding(await bldCall(fetchFn, 'getBrTitleInfo', k, serviceKey, log));
-  return r.kind === 'none' ? { kind: 'none', log } : r;
+  return { kind: 'none', log };
 }

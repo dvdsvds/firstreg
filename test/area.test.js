@@ -54,3 +54,26 @@ test('lookup calls the register directly with the key, or the proxy', async () =
   assert.equal(seen[0], 'https://x.workers.dev/area?key=1168010100-0-12-3&ho=304');
   assert.deepEqual(await lookupArea({ key: 'bad' }, { serviceKey: 'K', fetchFn }), { kind: 'none' });
 });
+
+test('keyFromJibun and addrKeys build parcel keys from the jibun address', async () => {
+  const { keyFromJibun, addrKeys } = await import('../site/area.js');
+  assert.equal(keyFromJibun('4313010600', '충북 충주시 용산동 455-4'), '4313010600-0-455-4');
+  assert.equal(keyFromJibun('4313010600', '충북 충주시 용산동 산 12'), '4313010600-1-12-0');
+  assert.equal(keyFromJibun('43130', '용산동 1'), null);
+  assert.deepEqual(addrKeys({ buildingCode: '4313010600104570000012345', bcode: '4313010600', jibunAddress: '충북 충주시 용산동 455-4' }), ['4313010600-0-457-0', '4313010600-0-455-4']);
+});
+
+test('lookupArea tries the next parcel key when the first has no rows', async () => {
+  const seen = [];
+  const fetchFn = async u => {
+    seen.push(u.searchParams.get('bun'));
+    const items = u.searchParams.get('bun') === '0455'
+      ? [{ exposPubuseGbCd: '1', dongNm: '101동', hoNm: '410호', area: '84.9' }]
+      : [];
+    return { json: async () => ({ response: { header: { resultCode: '00' }, body: { totalCount: items.length, items: { item: items } } } }) };
+  };
+  const r = await lookupArea({ keys: ['4313010600-0-457-0', '4313010600-0-455-4'], dong: '101', ho: '410' }, { serviceKey: 'K', fetchFn });
+  assert.equal(r.kind, 'unit');
+  assert.equal(r.m2, 84.9);
+  assert.ok(seen.includes('0457') && seen.includes('0455'));
+});
