@@ -41,6 +41,10 @@ function render() {
     renderArea(body, answers.area);
     return;
   }
+  if (q.codeSearch) {
+    renderCodeSearch(body, answers.custom);
+    return;
+  }
   if (q.text) {
     const input = document.createElement('input');
     input.type = 'text';
@@ -260,6 +264,10 @@ function readArea() {
 
 function readAnswer(q) {
   if (q.area) return readArea();
+  if (q.codeSearch) {
+    const r = document.querySelector('input[name="custom"]:checked');
+    return r ? $('qbody').querySelector('.code-results').pickedValue() : undefined;
+  }
   if (q.text) return $('textAnswer').value.trim();
   const checked = [...document.querySelectorAll(`input[name="${q.id}"]:checked`)].map(i => i.value);
   return q.multi ? checked : checked[0];
@@ -300,11 +308,99 @@ function copyButton(text) {
   return b;
 }
 
+function setupFollow(screens) {
+  let at = 0;
+  const block = $('stepsBlock');
+  const nav = $('followNav');
+  const show = () => {
+    const on = block.classList.contains('follow');
+    for (const row of $('steps').children) row.hidden = on && Number(row.dataset.screen) !== at;
+    nav.hidden = !on;
+    $('followPos').textContent = `${at + 1} / ${screens.length} · ${screens[at]}`;
+    $('followPrev').disabled = at === 0;
+    $('followNext').textContent = at === screens.length - 1 ? '다 했어요' : '다음 화면';
+    $('followToggle').textContent = on ? '전체 보기' : '화면별로 따라하기';
+  };
+  $('followToggle').onclick = () => { block.classList.toggle('follow'); at = 0; show(); };
+  $('followPrev').onclick = () => { if (at > 0) { at--; show(); } };
+  $('followNext').onclick = () => {
+    if (at < screens.length - 1) { at++; show(); block.scrollIntoView?.({ block: 'start' }); }
+    else { block.classList.remove('follow'); show(); }
+  };
+  block.classList.remove('follow');
+  show();
+}
+
+let codesLoad;
+function loadCodes() {
+  codesLoad ??= fetch('codes.json?v=__V__').then(r => { if (!r.ok) throw new Error('codes'); return r.json(); }).then(d => d.rows.map(([code, g, name]) => ({ code, name, group: d.groups[g] }))).catch(e => { codesLoad = undefined; throw e; });
+  return codesLoad;
+}
+
+const norm = t => String(t).replace(/[\s·,()]/g, '').toLowerCase();
+
+function searchCodes(list, q, limit = 30) {
+  const k = norm(q);
+  if (!k) return [];
+  if (/^\d+$/.test(k)) return list.filter(c => c.code.startsWith(k)).slice(0, limit);
+  const hit = list.filter(c => norm(c.name).includes(k));
+  const more = hit.length < limit ? list.filter(c => !hit.includes(c) && norm(c.group).includes(k)) : [];
+  return [...hit.sort((x, y) => norm(x.name).indexOf(k) - norm(y.name).indexOf(k) || x.name.length - y.name.length), ...more].slice(0, limit);
+}
+
+function renderCodeSearch(body, saved) {
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.id = 'codeQ';
+  input.autocomplete = 'off';
+  input.maxLength = 30;
+  input.placeholder = '예: 카페, 인테리어, 940909';
+  input.setAttribute('aria-label', '업종 검색');
+  const status = el('p', 'code-status');
+  status.setAttribute('aria-live', 'polite');
+  const results = el('div', 'options code-results');
+  let picked = saved;
+  const draw = items => {
+    results.replaceChildren();
+    const list = picked && !items.some(c => c.code === picked.code) ? [picked, ...items] : items;
+    list.forEach(c => {
+      const label = el('label', 'opt');
+      const r = document.createElement('input');
+      r.type = 'radio';
+      r.name = 'custom';
+      r.value = c.code;
+      r.checked = picked?.code === c.code;
+      r.onchange = () => { picked = c; };
+      const key = el('span', 'key num code-key', c.code);
+      key.setAttribute('aria-hidden', 'true');
+      const text = el('span', 'opt-text');
+      text.append(el('span', 'opt-label', c.name), el('span', 'opt-hint', `${c.code} · 업태 ${c.group}`));
+      label.append(r, key, text);
+      results.append(label);
+    });
+  };
+  input.oninput = async () => {
+    try {
+      const list = await loadCodes();
+      const found = searchCodes(list, input.value);
+      status.textContent = !input.value.trim() ? '' : found.length ? `${found.length >= 30 ? '30개 넘게' : `${found.length}개`} 찾았어요. 하는 일과 가장 가까운 것을 골라요.` : '찾는 업종이 없어요. 다른 말로 찾아 보세요.';
+      draw(found);
+    } catch {
+      status.textContent = '업종 목록을 불러오지 못했어요. 새로고침해 주세요.';
+    }
+  };
+  body.append(input, status, results);
+  if (picked) { input.value = picked.name; input.oninput(); } else draw([]);
+  input.focus();
+  results.pickedValue = () => picked;
+}
+
 function renderResult() {
   cleanup();
   const plan = buildPlan(answers);
   $('sumCode').textContent = plan.primary.code ?? '직접 검색';
   $('sumName').textContent = plan.primary.name;
+  $('sumGroup').textContent = plan.primary.group ? `업태 ${plan.primary.group}` : '';
   $('sumTax').textContent = TAX_LABEL[plan.tax.type];
   $('reasons').replaceChildren(...plan.tax.reasons.map(li));
   $('warnings').replaceChildren(...plan.tax.warnings.map(li));
@@ -320,25 +416,24 @@ function renderResult() {
   }
   const steps = $('steps');
   steps.replaceChildren();
+  const screens = [...new Set(plan.steps.map(x => x.screen))];
   for (const s of plan.steps) {
-    const item = document.createElement('li');
-    const f = document.createElement('span');
-    f.className = 'field';
-    f.textContent = s.field;
-    const v = document.createElement('span');
-    v.className = 'value';
-    v.textContent = s.value;
-    item.append(f, v);
-    const copyText = s.field === '상호' ? answers.name?.trim() : (s.field === '업종' || s.field === '부업종') ? s.value.match(/\b\d{6}\b/)?.[0] : undefined;
-    if (copyText) item.append(copyButton(copyText));
-    if (s.note) {
-      const n = document.createElement('span');
-      n.className = 'note';
-      n.textContent = s.note;
-      item.append(n);
+    const si = screens.indexOf(s.screen);
+    if (!steps.querySelector(`[data-head="${si}"]`)) {
+      const h = el('li', 'screen-head');
+      h.dataset.head = si;
+      h.dataset.screen = si;
+      h.append(el('span', 'num', `화면 ${si + 1}`), el('span', '', s.screen));
+      steps.append(h);
     }
+    const item = document.createElement('li');
+    item.dataset.screen = si;
+    item.append(el('span', 'field', s.field), el('span', 'value', s.value));
+    if (s.copy) item.append(copyButton(s.copy));
+    if (s.note) item.append(el('span', 'note', s.note));
     steps.append(item);
   }
+  setupFollow(screens);
   $('today').textContent = new Date().toLocaleDateString('ko-KR');
   $('docsCard').hidden = plan.documents.length === 0;
   $('docs').replaceChildren(...plan.documents.map(li));

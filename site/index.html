@@ -48,7 +48,7 @@
     <ul class="facts">
       <li><b>3분</b> 걸려요</li>
       <li><b>주민번호를 묻지 않아요.</b> 답은 이 브라우저 안에서만 계산해요</li>
-      <li>온라인 판매, 개발·디자인 외주, 크리에이터, 직장인 부업 기준이에요</li>
+      <li>온라인 판매, 개발·디자인 외주, 크리에이터, 직장인 부업은 질문으로 바로 정해요. 그 밖의 업종은 전체 업종코드 1,542개에서 찾아 골라요</li>
     </ul>
 
     <section class="refs" aria-labelledby="refsIntro">
@@ -89,6 +89,7 @@
         <dt>주업종</dt>
         <dd id="sumCode" class="num big"></dd>
         <dd id="sumName" class="sub"></dd>
+        <dd id="sumGroup" class="sub"></dd>
       </div>
       <div class="sum-cell">
         <dt>과세 유형</dt>
@@ -103,8 +104,18 @@
       <div id="codeNotes" class="code-notes"></div>
     </div>
 
-    <section class="block">
+    <section class="block" id="stepsBlock">
       <h2><span class="n">1</span>홈택스 입력값</h2>
+      <div class="go">
+        <a class="btn ink" href="https://www.hometax.go.kr" target="_blank" rel="noopener">홈택스 열기 <span aria-hidden="true">↗</span></a>
+        <button id="followToggle" class="btn line" type="button">화면별로 따라하기</button>
+      </div>
+      <p class="go-note">로그인한 뒤 위쪽 검색창에 "사업자등록 신청"을 넣어요. 휴대폰은 손택스 앱의 "신청/제출 → 사업자등록 신청(개인)"이에요. 홈택스 옆에 이 화면을 띄워 두고 순서대로 옮겨 적어요.</p>
+      <div id="followNav" class="follow-nav" hidden>
+        <button id="followPrev" class="btn text" type="button">← 이전 화면</button>
+        <span id="followPos" class="num"></span>
+        <button id="followNext" class="btn ink" type="button">다음 화면</button>
+      </div>
       <ol id="steps" class="rows"></ol>
     </section>
 

@@ -5,7 +5,12 @@ const NO_CODE = {
   freelance: { code: null, name: '디자인·번역 등 과세 업종', vat: 'taxable', note: '사람이나 작업실을 두고 하면 면세 인적용역이 아니라 과세 업종이에요. 홈택스 업종코드 검색에 "디자인"이나 "번역"을 넣어 하는 일과 가장 가까운 코드를 골라요.' },
 };
 
-export function codeFor(activity, setup) {
+export function codeFor(activity, setup, custom) {
+  if (activity === 'other') {
+    if (!custom || !/^\d{6}$/.test(custom.code ?? '')) return null;
+    const known = CODES[custom.code];
+    return { code: custom.code, name: known?.name ?? String(custom.name ?? ''), group: known?.group ?? String(custom.group ?? ''), vat: known?.vat ?? 'taxable', note: known?.note ?? '직접 고른 업종이에요. 하는 일과 맞는지, 면세 업종인지는 홈택스 업종코드 검색에서 한 번 더 확인해요.', activity, picked: true };
+  }
   const solo = setup !== 'facility';
   const id = {
     shop: '525101', sns: '525104', overseas: '525105', saas: '722000',
@@ -86,10 +91,10 @@ const AREA_NOTE = {
 
 function addressStep(a, place) {
   const ad = a.addr;
-  if (!ad?.road) return { field: '사업장 소재지', value: place.address };
+  if (!ad?.road) return { screen: '사업장 정보', field: '사업장 소재지', value: place.address };
   const unit = [ad.dong && `${String(ad.dong).replace(/동$/, '')}동`, ad.ho && `${String(ad.ho).replace(/호$/, '')}호`].filter(Boolean).join(' ');
   const value = `[${ad.zonecode}] ${ad.road}${ad.building ? ` (${ad.building})` : ''}${unit ? `, ${unit}` : ''}`;
-  return { field: '사업장 소재지', value, note: `${place.address}${unit ? ` 상세주소 칸에는 "${unit}"를 적어요.` : ''}` };
+  return { screen: '사업장 정보', field: '사업장 소재지', value, copy: ad.road, note: `${place.address}${unit ? ` 상세주소 칸에는 "${unit}"를 적어요.` : ''}` };
 }
 
 function areaStep(a, place) {
@@ -99,34 +104,41 @@ function areaStep(a, place) {
     ? `${slot} 면적 칸에 사업에 쓰는 공간의 넓이를 ㎡로 적어요.`
     : `${slot} 면적 칸에 ${m2}㎡${a.area.unit === 'py' ? ` (${a.area.n.trim()}평)` : ''}`;
   const conv = m2 !== null && a.area.unit === 'py' ? ' 평은 1평 = 3.3058㎡로 바꿨어요.' : '';
-  return { field: '사업장 면적', value, note: (AREA_NOTE[a.place] ?? AREA_NOTE.home_own) + conv };
+  return { screen: '임대차 내역', field: '사업장 면적', value, copy: m2 === null ? undefined : String(m2), note: (AREA_NOTE[a.place] ?? AREA_NOTE.home_own) + conv };
 }
+
+const codeLine = c => `업태 "${c.group}", 종목 "${c.name}"`;
 
 export function hometaxSteps(a, primary, extras, taxType) {
   const place = PLACE[a.place] ?? PLACE.home_own;
+  const name = a.name?.trim();
+  const addr = addressStep(a, place);
+  const area = areaStep(a, place);
   const steps = [
-    { field: '들어가기', value: '홈택스(hometax.go.kr)나 손택스 앱에 간편인증으로 로그인해요.', note: '위쪽 검색창에 "사업자등록 신청"을 넣으면 "개인 사업자등록 신청" 메뉴가 나와요. 메뉴 위치는 자주 바뀌어서 검색이 제일 빨라요.' },
-    { field: '인적사항', value: '이름·주민등록번호는 자동으로 들어가요. 휴대전화와 이메일만 확인해요.' },
-    { field: '상호', value: a.name?.trim() ? a.name.trim() : '정한 이름을 적어요.', note: '나중에 사업자등록 정정으로 바꿀 수 있어요.' },
-    { field: '개업일자', value: '실제로 사업을 시작한 날(또는 시작할 날)', note: '시작한 날부터 20일 안에 신청해야 해요. 늦으면 그 사이 매출의 1%가 가산세로 붙어요.' },
-    addressStep(a, place),
-    { field: '업종', value: primary.code ? `[업종 입력/수정] → 업종코드 ${primary.code} 검색 → ${primary.name} → 주업종으로 등록` : `[업종 입력/수정] → ${primary.note}` },
+    { screen: '로그인', field: '들어가기', value: '홈택스(hometax.go.kr)나 손택스 앱에 간편인증으로 로그인해요.', note: '위쪽 검색창에 "사업자등록 신청"을 넣으면 "개인 사업자등록 신청" 메뉴가 나와요. 손택스 앱은 "신청/제출 → 사업자등록 신청(개인)"이에요. 메뉴 위치는 자주 바뀌어서 검색이 제일 빨라요.' },
+    { screen: '기본 정보', field: '인적사항', value: '이름·주민등록번호는 자동으로 들어가요. 휴대전화와 전자메일만 확인하고 수신 동의를 골라요.' },
+    { screen: '사업장 정보', field: '상호', value: name || '정한 이름을 적어요.', copy: name || undefined, note: '나중에 사업자등록 정정으로 바꿀 수 있어요.' },
+    { screen: '사업장 정보', field: '종업원 수', value: a.setup === 'facility' ? '실제 직원 수(외주 인력은 빼요)' : '0명' },
+    { screen: '사업장 정보', field: '자기자금', value: '처음 들어가는 돈을 대략 적어요. 없으면 0원이어도 돼요. 타인자금은 빌린 돈이 없으면 0원이에요.' },
+    { screen: '사업장 정보', field: '공동사업', value: '없음' },
+    addr,
+    { screen: '사업장 정보', field: '개업일자', value: '실제로 사업을 시작한 날(또는 시작할 날)', note: '시작한 날부터 20일 안에 신청해야 해요. 늦으면 그 사이 매출의 1%가 가산세로 붙어요.' },
   ];
-  for (const e of extras) {
-    steps.push({ field: '부업종', value: e.code ? `업종코드 ${e.code} ${e.name}를 부업종으로 하나 더 추가` : `${e.name}: ${e.note}` });
+  if ([a.activity, ...(a.extra ?? [])].some(isGoods)) {
+    steps.push({ screen: '사업장 정보', field: '사이버몰 정보', value: '내 쇼핑몰이 있으면 이름과 주소를 적어요. 오픈마켓만 쓰면 비워 둬도 돼요.' });
   }
   steps.push(
-    { field: '사업장 구분', value: place.kind },
-    areaStep(a, place),
-    { field: '종업원 수', value: a.setup === 'facility' ? '실제 직원 수(외주 인력은 빼요)' : '0명' },
-    { field: '자기자금', value: '처음 들어가는 돈을 대략 적어요. 없으면 0원이어도 돼요.' },
-    { field: '공동사업', value: '없음' },
-    { field: '과세 유형', value: TAX_LABEL[taxType], note: taxType === 'exempt' ? '면세 업종만 고르면 면세사업자로 잡혀요.' : undefined },
+    { screen: '임대차 내역', field: '사업장 구분', value: place.kind },
+    area,
+    { screen: '업종', field: '업종', value: primary.code ? `[업종 입력/수정] → [업종코드 검색]에 ${primary.code} → ${codeLine(primary)} → 주업종으로 등록` : `[업종 입력/수정] → ${primary.note}`, copy: primary.code ?? undefined, note: primary.code ? '업태와 종목은 코드를 고르면 홈택스가 자동으로 채워요.' : undefined },
   );
-  if ([a.activity, ...(a.extra ?? [])].some(isGoods)) {
-    steps.push({ field: '사이버몰 정보', value: '내 쇼핑몰이 있으면 이름과 주소를 적어요. 오픈마켓만 쓰면 비워 둬도 돼요.' });
+  for (const e of extras) {
+    steps.push({ screen: '업종', field: '부업종', value: e.code ? `업종코드 ${e.code}(${codeLine(e)})를 부업종으로 하나 더 추가` : `${e.name}: ${e.note}`, copy: e.code ?? undefined });
   }
-  steps.push({ field: '제출', value: place.docs.length ? '아래 서류를 첨부하고 [제출서류 확인하기] → 신청서 제출' : '첨부 없이 [제출서류 확인하기] → 신청서 제출' });
+  steps.push(
+    { screen: '사업자 유형', field: '과세 유형', value: TAX_LABEL[taxType], note: taxType === 'exempt' ? '면세 업종만 고르면 면세사업자로 잡혀요.' : undefined },
+    { screen: '서류·제출', field: '제출', value: place.docs.length ? '아래 서류를 첨부하고 [제출서류 확인하기] → 신청서 제출' : '첨부 없이 [제출서류 확인하기] → 신청서 제출', note: '제출한 뒤 "민원처리상태 조회"에서 접수됐는지 확인해요.' },
+  );
   return { steps, documents: place.docs };
 }
 
@@ -146,7 +158,7 @@ function deadlines(taxType, now) {
 }
 
 export function buildPlan(a, now = new Date()) {
-  const primary = codeFor(a.activity, a.setup);
+  const primary = codeFor(a.activity, a.setup, a.custom);
   if (!primary) throw new Error('activity');
   const extras = [];
   const seen = new Set([primary.code ?? primary.activity]);
@@ -187,12 +199,16 @@ export function buildPlan(a, now = new Date()) {
 
 export function planToText(plan) {
   const lines = [];
-  lines.push(`[업종] ${plan.primary.code ?? '-'} ${plan.primary.name} (주업종)`);
-  for (const e of plan.extras) lines.push(`[부업종] ${e.code ?? '-'} ${e.name}`);
+  lines.push(`[업종] ${plan.primary.code ?? '-'} ${plan.primary.name}${plan.primary.group ? ` · 업태 ${plan.primary.group}` : ''} (주업종)`);
+  for (const e of plan.extras) lines.push(`[부업종] ${e.code ?? '-'} ${e.name}${e.group ? ` · 업태 ${e.group}` : ''}`);
   lines.push(`[과세 유형] ${TAX_LABEL[plan.tax.type]}`);
   lines.push('');
   lines.push('[홈택스 입력값]');
-  plan.steps.forEach((s, i) => lines.push(`${i + 1}. ${s.field}: ${s.value}`));
+  let screen;
+  plan.steps.forEach((s, i) => {
+    if (s.screen !== screen) { screen = s.screen; lines.push(`- ${screen}`); }
+    lines.push(`${i + 1}. ${s.field}: ${s.value}`);
+  });
   if (plan.documents.length) {
     lines.push('');
     lines.push('[첨부 서류]');

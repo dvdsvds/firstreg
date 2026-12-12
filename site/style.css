@@ -149,6 +149,19 @@ input[type="text"]:focus { outline: none; border-bottom-color: var(--seal); }
 .rows .note { grid-column: 2 / 4; font-size: 14px; color: var(--ink-2); }
 .rows .cp { font: inherit; font-size: 13px; font-weight: 700; border: 1.5px solid var(--rule-strong); background: transparent; color: var(--ink); padding: 4px 10px; cursor: pointer; min-height: 32px; }
 .rows .cp:hover { background: var(--pick); }
+.go { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.go .btn { min-height: 48px; text-decoration: none; }
+.go-note { font-size: 14px; color: var(--ink-2); margin: 10px 0 6px; }
+.rows .screen-head { display: flex; gap: 10px; align-items: baseline; padding: 18px 0 8px; border-bottom: 2px solid var(--rule-strong); font-weight: 800; }
+.rows .screen-head .num { font-size: 12px; color: var(--seal); }
+.follow-nav { position: sticky; top: 0; z-index: 3; background: var(--paper); display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.follow-nav .btn { min-height: 44px; }
+.follow-nav .num { font-weight: 800; font-size: 14px; text-align: center; }
+.follow .rows li:not(.screen-head) { font-size: 17px; }
+.code-key { width: auto !important; min-width: 70px; padding: 0 6px; font-size: 13px !important; }
+.code-status { font-size: 14px; color: var(--ink-2); margin: 10px 0; min-height: 1.4em; }
+.code-results:empty { border-top: 0; }
+.opt:has(.code-key) { grid-template-columns: 76px 1fr; }
 .sched { list-style: none; padding: 0; margin: 0; }
 .sched li { display: grid; grid-template-columns: 112px 1fr; gap: 2px 14px; padding: 14px 0; border-bottom: 1px solid var(--rule); }
 .sched .when { font-size: 13px; font-weight: 800; color: var(--seal); grid-row: span 2; padding-top: 2px; }

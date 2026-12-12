@@ -88,8 +88,9 @@ test('둘 다 거래면 간이지만 세금계산서 경고', () => {
 test('모든 활동이 코드로 이어짐', () => {
   for (const a of ACTIVITIES) {
     for (const setup of ['solo', 'facility']) {
-      const c = codeFor(a.id, setup);
+      const c = codeFor(a.id, setup, a.id === 'other' ? { code: '552101', name: '한식 일반 음식점업', group: '숙박 및 음식점업' } : undefined);
       assert.ok(c, a.id);
+      if (a.id === 'other') continue;
       if (c.code) assert.ok(CODES[c.code], c.code);
     }
   }
@@ -146,4 +147,38 @@ test('found address fills the location row with postcode and unit', () => {
   assert.match(step.note, /상세주소 칸에는 "304호"/);
   const plain = buildPlan({ ...base, activity: 'shop' }, dec).steps.find(s => s.field === '사업장 소재지');
   assert.match(plain.value, /지금 사는 집 주소/);
+});
+
+test('picked code from the full list becomes the main code with 업태', () => {
+  const plan = buildPlan({ ...base, activity: 'other', custom: { code: '552101', name: '한식 일반 음식점업', group: '숙박 및 음식점업' } }, dec);
+  assert.equal(plan.primary.code, '552101');
+  assert.equal(plan.tax.type, 'simple');
+  const step = plan.steps.find(s => s.field === '업종');
+  assert.match(step.value, /552101 → 업태 "숙박 및 음식점업", 종목 "한식 일반 음식점업"/);
+  assert.equal(step.copy, '552101');
+  assert.throws(() => buildPlan({ ...base, activity: 'other' }, dec));
+  const known = buildPlan({ ...base, activity: 'other', custom: { code: '940909', name: 'x', group: 'y' } }, dec);
+  assert.equal(known.tax.type, 'exempt');
+  assert.equal(known.primary.name, '기타자영업');
+});
+
+test('steps follow Hometax screen order', () => {
+  const plan = buildPlan({ ...base, activity: 'shop', name: '빈틈', area: { n: '3', unit: 'py' } }, dec);
+  const screens = [...new Set(plan.steps.map(s => s.screen))];
+  assert.deepEqual(screens, ['로그인', '기본 정보', '사업장 정보', '임대차 내역', '업종', '사업자 유형', '서류·제출']);
+  assert.ok(plan.steps.every(s => s.screen));
+  assert.deepEqual(plan.steps.filter(s => s.copy).map(s => s.copy), ['빈틈', '9.92', '525101']);
+  assert.match(planToText(plan), /- 임대차 내역\n/);
+});
+
+test('full code list is well formed', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const data = JSON.parse(await readFile(new URL('../site/codes.json', import.meta.url), 'utf8'));
+  assert.equal(data.rows.length, data.count);
+  assert.ok(data.count > 1500);
+  const map = new Map(data.rows.map(([c, g, n]) => [c, [data.groups[g], n]]));
+  assert.equal(map.size, data.count);
+  for (const code of Object.keys(CODES)) assert.ok(map.has(code), code);
+  assert.deepEqual(map.get('525101'), ['도매 및 소매업', '전자상거래 소매업']);
+  for (const [code, g] of Object.entries(CODES)) assert.equal(map.get(code)[0], g.group, code);
 });
