@@ -2,12 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { keyFromBuildingCode, parseKey, pickUnit, pickBuilding, lookupArea, unitName, toPyeong } from '../site/area.js';
 
-const code = '1168010100000120003012345';
+const code = '1168010100100120003012345';
 
 test('building code from the postcode service becomes a register key', () => {
   assert.equal(keyFromBuildingCode(code), '1168010100-0-12-3');
   assert.deepEqual(parseKey('1168010100-0-12-3'), { sigunguCd: '11680', bjdongCd: '10100', platGbCd: '0', bun: '0012', ji: '0003' });
-  assert.equal(keyFromBuildingCode('1168010100112340000012345'), '1168010100-1-1234-0');
+  assert.equal(keyFromBuildingCode('1168010100212340000012345'), '1168010100-1-1234-0');
   assert.equal(keyFromBuildingCode(''), null);
   assert.equal(parseKey('x'), null);
 });

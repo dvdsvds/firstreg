@@ -1,6 +1,6 @@
 export const PYEONG_M2 = 400 / 121;
 export const BLD_BASE = 'https://apis.data.go.kr/1613000/BldRgstHubService';
-export const POSTCODE_SRC = 'https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+export const POSTCODE_SRC = 'https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
 
 export const round2 = n => Math.round(n * 100) / 100;
 export const toPyeong = m2 => round2(m2 / PYEONG_M2);
@@ -10,7 +10,7 @@ const list = x => (Array.isArray(x) ? x : x ? [x] : []);
 export function keyFromBuildingCode(code) {
   const c = String(code ?? '');
   if (!/^\d{25}$/.test(c)) return null;
-  return `${c.slice(0, 10)}-${c[10] === '1' ? '1' : '0'}-${Number(c.slice(11, 15))}-${Number(c.slice(15, 19))}`;
+  return `${c.slice(0, 10)}-${c[10] === '2' ? '1' : '0'}-${Number(c.slice(11, 15))}-${Number(c.slice(15, 19))}`;
 }
 
 export function parseKey(key) {
