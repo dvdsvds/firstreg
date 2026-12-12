@@ -68,6 +68,33 @@ const PLACE = {
   shared: { kind: '타가(전대차)', address: '공유오피스나 비상주 사무실 계약서에 적힌 주소예요.', docs: ['전대차계약서 사본(공유오피스와 맺은 계약서)', '건물주가 전대를 허락한다는 동의서. 보통 공유오피스 업체가 줘요.'] },
 };
 
+export const PYEONG_M2 = 400 / 121;
+
+export function areaM2(area) {
+  if (!area || typeof area.n !== 'string') return null;
+  const n = Number(area.n.replace(/,/g, '').trim());
+  if (!Number.isFinite(n) || n <= 0 || n > 100000) return null;
+  return Math.round((area.unit === 'py' ? n * PYEONG_M2 : n) * 100) / 100;
+}
+
+const AREA_NOTE = {
+  home_own: '집 전체가 아니라 일하는 공간(방 하나 등)의 넓이를 적어요. 집 전용면적은 건축물대장(정부24)이나 분양계약서에서 확인할 수 있어요.',
+  home_family: '가족에게 받은 사용승낙서(무상임대차계약서)에 적은 면적과 같은 값으로 적어요. 집 전체가 아니라 일하는 공간만 적으면 돼요.',
+  home_rent: '집 전체가 아니라 일하는 공간의 넓이를 적고, 임대차 내역의 면적 칸에도 같은 값을 적어요. 집 전체 전용면적은 임대차계약서에 있어요.',
+  office: '임대차계약서에 적힌 면적을 그대로 적고, 임대차 내역의 면적 칸에도 같은 값을 적어요.',
+  shared: '계약서에 적힌 면적을 그대로 적어요. 비상주 사무실은 보통 3.3㎡(1평)로 적혀 있어요.',
+};
+
+function areaStep(a, place) {
+  const slot = place.kind.startsWith('자가') ? '자가' : '타가';
+  const m2 = areaM2(a.area);
+  const value = m2 === null
+    ? `${slot} 면적 칸에 사업에 쓰는 공간의 넓이를 ㎡로 적어요.`
+    : `${slot} 면적 칸에 ${m2}㎡${a.area.unit === 'py' ? ` (${a.area.n.trim()}평)` : ''}`;
+  const conv = m2 !== null && a.area.unit === 'py' ? ' 평은 1평 = 3.3058㎡로 바꿨어요.' : '';
+  return { field: '사업장 면적', value, note: (AREA_NOTE[a.place] ?? AREA_NOTE.home_own) + conv };
+}
+
 export function hometaxSteps(a, primary, extras, taxType) {
   const place = PLACE[a.place] ?? PLACE.home_own;
   const steps = [
@@ -83,6 +110,7 @@ export function hometaxSteps(a, primary, extras, taxType) {
   }
   steps.push(
     { field: '사업장 구분', value: place.kind },
+    areaStep(a, place),
     { field: '종업원 수', value: a.setup === 'facility' ? '실제 직원 수(외주 인력은 빼요)' : '0명' },
     { field: '자기자금', value: '처음 들어가는 돈을 대략 적어요. 없으면 0원이어도 돼요.' },
     { field: '공동사업', value: '없음' },

@@ -54,6 +54,10 @@ export const QUESTIONS = [
     { value: 'office', label: '따로 빌린 사무실·상가', hint: '' },
     { value: 'shared', label: '공유오피스·비상주 사무실', hint: '' },
   ] },
+  { id: 'area', title: '사업에 쓰는 공간은 얼마나 넓나요?', help: a => ({
+    office: '임대차계약서에 적힌 면적을 그대로 적어요.',
+    shared: '공유오피스 계약서에 적힌 면적을 적어요. 비상주 사무실은 보통 1평(3.3㎡)이에요.',
+  }[a.place] ?? '집 전체가 아니라 일하는 방처럼 사업에 실제로 쓰는 공간만 적어요. 모르면 비워 두세요. 확인하는 곳을 결과에 적어 드려요.'), area: true, optional: true },
   { id: 'employed', title: '지금 회사에 다니나요?', help: '직장인 부업이면 따로 챙길 게 있어요.', options: [
     { value: 'yes', label: '네, 다니면서 부업으로 해요', hint: '' },
     { value: 'no', label: '아니요', hint: '' },
@@ -73,5 +77,6 @@ export const SOURCES = [
   { label: '업종코드 525101 설명(업종코드 조회 사이트)', url: 'https://upjong.co.kr/business-code/upjong-525101/' },
   { label: '간이과세 기준 1억400만원(국세청 보도자료)', url: 'https://nts.go.kr/nts/na/ntt/selectNttInfo.do?nttSn=1350285' },
   { label: '사업자등록 신청 기한과 서류(찾기쉬운 생활법령)', url: 'https://www.easylaw.go.kr/CSA/template/hwp/csm/632/3-1-1-17/parsed/content.view.html' },
+  { label: '집을 사업장으로 쓸 때 면적 적는 법(세무사 답변)', url: 'https://findsemusa.com/service/consult/consultView.do?qidx=36346' },
   { label: '통신판매업 신고(정부24)', url: 'https://plus.gov.kr' },
 ];

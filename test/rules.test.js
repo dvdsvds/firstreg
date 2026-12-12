@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPlan, codeFor, planToText } from '../site/rules.js';
+import { buildPlan, codeFor, planToText, areaM2 } from '../site/rules.js';
 import { QUESTIONS, CODES, ACTIVITIES } from '../site/data.js';
 
 const base = { customer: 'consumer', revenue: 'lt48', purchase: 'small', place: 'home_own', employed: 'no' };
@@ -109,4 +109,33 @@ test('텍스트 요약에 핵심 값이 들어감', () => {
   const t = planToText(buildPlan({ ...base, activity: 'shop' }, dec));
   assert.ok(t.includes('525101 전자상거래 소매업'));
   assert.ok(t.includes('[과세 유형] 간이과세자'));
+});
+
+test('area converts pyeong to m2 and rejects bad input', () => {
+  assert.equal(areaM2({ n: '12', unit: 'py' }), 39.67);
+  assert.equal(areaM2({ n: '1', unit: 'py' }), 3.31);
+  assert.equal(areaM2({ n: '33.5', unit: 'm2' }), 33.5);
+  assert.equal(areaM2({ n: '1,000', unit: 'm2' }), 1000);
+  assert.equal(areaM2({ n: '0', unit: 'py' }), null);
+  assert.equal(areaM2({ n: 'abc', unit: 'py' }), null);
+  assert.equal(areaM2(undefined), null);
+});
+
+test('area step uses 자가 or 타가 slot and notes where to check', () => {
+  const own = buildPlan({ ...base, activity: 'shop', area: { n: '3', unit: 'py' } }, dec).steps.find(s => s.field === '사업장 면적');
+  assert.equal(own.value, '자가 면적 칸에 9.92㎡ (3평)');
+  assert.match(own.note, /건축물대장/);
+  assert.match(own.note, /3\.3058/);
+  const rent = buildPlan({ ...base, activity: 'shop', place: 'home_rent' }, dec).steps.find(s => s.field === '사업장 면적');
+  assert.match(rent.value, /^타가 면적 칸에 사업에 쓰는/);
+  assert.match(rent.note, /임대차 내역/);
+  const shared = buildPlan({ ...base, activity: 'dev', setup: 'solo', place: 'shared', area: { n: '3.3', unit: 'm2' } }, dec).steps.find(s => s.field === '사업장 면적');
+  assert.equal(shared.value, '타가 면적 칸에 3.3㎡');
+});
+
+test('area question is optional with help per place', () => {
+  const q = QUESTIONS.find(x => x.id === 'area');
+  assert.equal(q.optional, true);
+  assert.match(q.help({ place: 'shared' }), /1평/);
+  assert.match(q.help({ place: 'home_own' }), /일하는 방/);
 });

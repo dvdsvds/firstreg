@@ -1,5 +1,5 @@
 import { QUESTIONS, SOURCES, CHECKED_AT } from './data.js?v=__V__';
-import { buildPlan, planToText, TAX_LABEL } from './rules.js?v=__V__';
+import { buildPlan, planToText, TAX_LABEL, areaM2 } from './rules.js?v=__V__';
 
 const $ = id => document.getElementById(id);
 let answers = {};
@@ -29,12 +29,16 @@ function render() {
     return t;
   }));
   $('qtitle').textContent = q.title;
-  $('qhelp').textContent = q.help ?? '';
+  $('qhelp').textContent = (typeof q.help === 'function' ? q.help(answers) : q.help) ?? '';
   $('err').textContent = '';
   $('back').disabled = pos === 0;
   $('next').textContent = pos === order.length - 1 ? '결과 보기' : '다음';
   const body = $('qbody');
   body.replaceChildren();
+  if (q.area) {
+    renderArea(body, answers.area);
+    return;
+  }
   if (q.text) {
     const input = document.createElement('input');
     input.type = 'text';
@@ -85,7 +89,59 @@ function render() {
   body.querySelector('input')?.focus({ preventScroll: true });
 }
 
+function renderArea(body, saved) {
+  const row = document.createElement('div');
+  row.className = 'area-row';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.id = 'areaNum';
+  input.inputMode = 'decimal';
+  input.autocomplete = 'off';
+  input.maxLength = 8;
+  input.placeholder = '예: 3';
+  input.value = saved?.n ?? '';
+  input.setAttribute('aria-label', '면적 숫자');
+  const units = document.createElement('div');
+  units.className = 'units';
+  units.setAttribute('role', 'radiogroup');
+  units.setAttribute('aria-label', '단위');
+  for (const [value, label] of [['py', '평'], ['m2', '㎡']]) {
+    const l = document.createElement('label');
+    const r = document.createElement('input');
+    r.type = 'radio';
+    r.name = 'areaUnit';
+    r.value = value;
+    r.checked = (saved?.unit ?? 'py') === value;
+    const t = document.createElement('span');
+    t.textContent = label;
+    l.append(r, t);
+    units.append(l);
+  }
+  row.append(input, units);
+  const conv = document.createElement('p');
+  conv.id = 'areaConv';
+  conv.className = 'area-conv';
+  conv.setAttribute('aria-live', 'polite');
+  const update = () => {
+    const a = readArea();
+    const m2 = areaM2(a);
+    conv.textContent = !a ? '모르면 비워 두고 다음으로 넘어가요.' : m2 === null ? '숫자만 적어 주세요.' : a.unit === 'py' ? `= ${m2}㎡ (1평 = 3.3058㎡)` : `= 약 ${Math.round(m2 / (400 / 121) * 100) / 100}평`;
+  };
+  input.oninput = update;
+  units.onchange = update;
+  body.append(row, conv);
+  update();
+  input.focus();
+}
+
+function readArea() {
+  const n = $('areaNum').value.trim();
+  if (!n) return undefined;
+  return { n, unit: document.querySelector('input[name="areaUnit"]:checked')?.value ?? 'py' };
+}
+
 function readAnswer(q) {
+  if (q.area) return readArea();
   if (q.text) return $('textAnswer').value.trim();
   const checked = [...document.querySelectorAll(`input[name="${q.id}"]:checked`)].map(i => i.value);
   return q.multi ? checked : checked[0];
@@ -211,6 +267,10 @@ $('qform').onsubmit = e => {
   const v = readAnswer(q);
   if (!q.optional && (v === undefined || v === '')) {
     $('err').textContent = '하나를 골라 주세요.';
+    return;
+  }
+  if (q.area && v && areaM2(v) === null) {
+    $('err').textContent = '면적은 숫자로 적어 주세요. 예: 3';
     return;
   }
   answers[q.id] = v;
